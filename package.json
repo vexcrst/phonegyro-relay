@@ -1,0 +1,7 @@
+{
+  "name": "phonegyro-relay",
+  "version": "1.0.0",
+  "main": "relay-live.js",
+  "scripts": { "start": "node relay-live.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

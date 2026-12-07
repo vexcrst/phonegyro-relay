@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>PhoneGyro</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:none}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#vf{position:fixed;inset:0;width:100%;height:100%}
+.ui{position:fixed;inset:0;pointer-events:none}
+.ui button,.ui #stick,.ui #sheet,.ui .pill{pointer-events:auto}
+.glass{background:rgba(44,44,48,.55);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(255,255,255,.09)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 12px);display:flex;justify-content:space-between;align-items:flex-start}
+.stat{font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1.5;text-shadow:0 1px 4px #000}
+.stat b{color:#34d399}.stat i{font-style:normal;color:#f87171}
+.row{display:flex;gap:10px;align-items:center}
+.pill{height:40px;min-width:40px;padding:0 14px;border-radius:20px;color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center;border:0}
+.pill.on{background:#fbbf24;color:#000}
+.recbadge{position:absolute;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:14px;background:#dc2626;font-weight:700;font-size:13px;display:none}
+.lockbadge{position:absolute;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:14px;background:#fbbf24;color:#000;font-weight:800;font-size:12px;display:none;letter-spacing:.05em}
+.hud{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 64px);font-size:10px;color:rgba(255,255,255,.7);line-height:1.5}
+.low{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#ctx{display:flex;gap:8px;justify-content:center;margin-bottom:10px;min-height:34px}
+#ctx button{height:34px;padding:0 14px;border-radius:17px;border:0;color:#fff;font-size:13px;font-weight:600}
+#zoom{display:flex;gap:6px;justify-content:center;margin-bottom:12px}
+#zoom .z{width:40px;height:40px;border-radius:50%;border:0;color:#fff;font-size:12px;font-weight:700}
+#zoom .z.act{background:rgba(250,204,21,.9);color:#000;font-size:13px}
+.ctrl{display:flex;align-items:center;justify-content:space-between;padding:0 22px;height:132px}
+#stick{width:124px;height:124px;border-radius:50%;position:relative}
+#knob{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#shutter{width:82px;height:82px;border-radius:50%;border:4px solid #fff;background:transparent;position:relative;padding:0}
+#shutter::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff;transition:.15s}
+#shutter.video::after{background:#ef4444}
+#shutter.video.rec::after{inset:22px;border-radius:8px}
+#shutter.track::after{background:#fbbf24}
+#shutter.path::after{background:#60a5fa}
+#shutter:active::after{transform:scale(.88)}
+.side{display:flex;flex-direction:column;gap:8px;width:124px;align-items:flex-end}
+.side .rr{display:flex;gap:8px}
+.rb{width:56px;height:56px;border-radius:50%;border:0;color:#fff;font-size:11px;font-weight:700}
+.rb.on{background:#fff;color:#000}
+#modes{display:flex;justify-content:center;gap:22px;margin-top:6px;font-size:12px;font-weight:800;letter-spacing:.08em}
+#modes span{padding:8px 4px;color:rgba(255,255,255,.55);pointer-events:auto}
+#modes span.act{color:#fbbf24}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow:auto;border-radius:22px 22px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);background:rgba(28,28,32,.92)}
+#sheet, #sheet *{touch-action:auto}
+#sheet.open{transform:none}
+#sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 12px}
+#sheet h3{margin:16px 0 8px;font-size:11px;letter-spacing:.1em;color:rgba(255,255,255,.5)}
+.sl{display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:8px;font-size:13px;margin:7px 0}
+.sl output{text-align:right;color:#fbbf24;font-size:12px}
+input[type=range]{width:100%;accent-color:#fbbf24}
+.tg{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:10px 0}
+.sw{width:46px;height:28px;border-radius:14px;background:#3f3f46;position:relative;border:0;transition:.2s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:#34d399}.sw.on::after{left:21px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow button{flex:1;min-width:90px;height:40px;border-radius:12px;border:0;background:#3f3f46;color:#fff;font-weight:600;font-size:13px}
+#start{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 30%,#1e293b,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center}
+#start h1{margin:0;font-size:34px;letter-spacing:-.02em}
+#start p{margin:0;color:rgba(255,255,255,.6);font-size:14px;max-width:300px;line-height:1.5}
+#start button{margin-top:10px;height:56px;padding:0 38px;border-radius:28px;border:0;background:#fbbf24;color:#000;font-size:17px;font-weight:800}
+#warn{color:#f87171;font-size:13px;min-height:18px}
+#code{width:230px;height:56px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:28px;font-weight:800;letter-spacing:.3em;text-align:center;text-transform:uppercase;-webkit-user-select:text;user-select:text;touch-action:auto;outline:none}
+#code::placeholder{color:rgba(255,255,255,.3);letter-spacing:.1em;font-size:14px;font-weight:600}
+</style></head><body>
+<canvas id="vf"></canvas>
+<div class="ui">
+  <div class="top">
+    <div class="stat mono" id="stat"></div>
+    <div class="row">
+      <button class="pill glass" id="bRe" title="Recenter">&#10227;</button>
+      <button class="pill glass" id="bGear">&#9881;&#xFE0E;</button>
+    </div>
+  </div>
+  <div class="hud mono" id="hud"></div>
+  <div class="recbadge mono" id="recb"></div>
+  <div class="lockbadge" id="lockb"></div>
+  <div class="low">
+    <div id="ctx"></div>
+    <div id="zoom"></div>
+    <div class="ctrl">
+      <div id="stick" class="glass"><div id="knob"></div></div>
+      <button id="shutter" class="photo"></button>
+      <div class="side">
+        <button class="rb glass" id="bJump">JUMP</button>
+        <div class="rr"><button class="rb glass" id="bSprint">RUN</button><button class="rb glass" id="bCrouch">DUCK</button></div>
+      </div>
+    </div>
+    <div id="modes"><span data-m="track">TRACK</span><span data-m="photo" class="act">PHOTO</span><span data-m="video">VIDEO</span><span data-m="path">PATH</span></div>
+  </div>
+  <div id="sheet" class="glass"><div class="grab"></div><div id="sheetBody"></div></div>
+</div>
+<div id="start">
+  <h1>PhoneGyro</h1>
+  <p>Hold your phone like you are filming. The Roblox camera follows it. Use the stick to walk.<br><br>In the game tap <b>Link phone</b> and type the code it shows.</p>
+  <input id="code" maxlength="8" placeholder="CODE FROM GAME" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+  <div id="warn"></div>
+  <button id="go">Start camera</button>
+</div>
+<script>
+const $=s=>document.querySelector(s), r2=v=>Math.round(v*100)/100;
+const ST={smooth:.35,sway:1,bob:1,fov:70,trackStrength:.85,trackSmooth:.4,lead:.15,seg:2.5,level:false,grid:false,haptics:true,zoom:1};
+try{Object.assign(ST,JSON.parse(localStorage.getItem('pg')||'{}'))}catch(e){}
+let ws=null,httpMode=false,studioOn=false,linked=false,sprint=false,crouch=false,mode='photo',info={},rtt=0,lastO=0;
+const orient={a:0,b:90,g:0,s:0},stick={x:0,y:0},pend={o:null,m:null,r:[]};
+let inflight=false,code='',lastSt=0;
+
+/* ---------- transport: wss, with plain HTTP fallback ---------- */
+function setLink(v){linked=v}
+function connect(){
+  let opened=false;
+  try{ws=new WebSocket('wss://'+location.host+'/phone?room='+encodeURIComponent(code))}catch(e){return setTimeout(connect,2500)}
+  const to=setTimeout(()=>{if(!opened){try{ws.close()}catch(e){}}},8000);
+  ws.onopen=()=>{opened=true;clearTimeout(to);setLink(true);sendState();setTimeout(()=>ev('recenter'),400)};
+  ws.onmessage=e=>onMsg(e.data);
+  ws.onclose=()=>{clearTimeout(to);setLink(false);setTimeout(connect,opened?1000:2500)};
+}
+function fallback(){if(httpMode)return;httpMode=true;setLink(true);setInterval(pollOut,400);setInterval(flush,30);sendState()}
+function send(s){
+  if(ws&&ws.readyState===1)ws.send(s);
+  else if(httpMode){if(s.startsWith('{"t":"o"'))pend.o=s;else if(s.startsWith('{"t":"m"'))pend.m=s;else pend.r.push(s)}
+}
+async function flush(){
+  if(inflight||(!pend.o&&!pend.m&&!pend.r.length))return;
+  const lines=[...pend.r];if(pend.m)lines.push(pend.m);if(pend.o)lines.push(pend.o);
+  pend.o=pend.m=null;pend.r=[];inflight=true;const t=performance.now();
+  try{await fetch('/in',{method:'POST',body:lines.join('\n')});rtt=performance.now()-t}catch(e){}
+  inflight=false;
+}
+async function pollOut(){try{const j=await (await fetch('/out')).json();studioOn=j.studio;j.msgs.forEach(onMsg)}catch(e){}}
+function onMsg(raw){
+  let d;try{d=JSON.parse(raw)}catch(e){return}
+  if(d.t==='pong')rtt=performance.now()-d.ts;
+  
+  else if(d.t==='st'){info=d;lastSt=performance.now()}
+}
+setInterval(()=>send('{"t":"p","ts":'+performance.now()+'}'),2000);
+function sendState(p){send(JSON.stringify({t:'s',v:p||ST}))}
+function ev(n,x){send(JSON.stringify(Object.assign({t:'e',n},x||{})))}
+function save(){try{localStorage.setItem('pg',JSON.stringify(ST))}catch(e){}}
+const buzz=()=>{if(ST.haptics&&navigator.vibrate)navigator.vibrate(12)};
+
+/* ---------- orientation ---------- */
+function scrAngle(){return (screen.orientation&&screen.orientation.angle!=null)?screen.orientation.angle:(window.orientation||0)}
+function onOri(e){
+  if(e.alpha==null||e.beta==null)return;
+  orient.a=e.alpha;orient.b=e.beta;orient.g=e.gamma||0;orient.s=scrAngle();
+  const t=performance.now();if(t-lastO<16)return;lastO=t;
+  send('{"t":"o","a":'+r2(orient.a)+',"b":'+r2(orient.b)+',"g":'+r2(orient.g)+',"s":'+orient.s+'}');
+}
+$('#go').onclick=async()=>{
+  code=($('#code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length<4){$('#warn').textContent='Enter the code shown in the game.';return}
+  try{localStorage.setItem('pgcode',code)}catch(e){}
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission();
+      if(p!=='granted'){$('#warn').textContent='Motion access denied. Reload and allow it.';return}
+    }
+  }catch(e){$('#warn').textContent='Motion permission error: '+e;return}
+  window.addEventListener('deviceorientation',onOri);
+  try{await navigator.wakeLock.request('screen')}catch(e){}
+  try{await document.documentElement.requestFullscreen()}catch(e){}
+  $('#start').style.display='none';connect();setTimeout(()=>ev('recenter'),600);
+};
+if(!window.isSecureContext)$('#warn').textContent='Motion sensors need https. Open the https:// link.';
+try{const q=new URLSearchParams(location.search).get('room')||localStorage.getItem('pgcode')||'';$('#code').value=q.toUpperCase().slice(0,8)}catch(e){}
+
+/* ---------- viewfinder canvas (artificial horizon, ladder, reticle) ---------- */
+const cv=$('#vf'),cx=cv.getContext('2d');let W=0,H=0,dpr=1;
+function rs(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener('resize',rs);rs();
+function basis(){
+  const d=Math.PI/180,a=orient.a*d,b=orient.b*d,g=orient.g*d,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  const r=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],u=[-cB*sA,cA*cB,sB],k=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
+  const th=orient.s*d,c=Math.cos(th),s=Math.sin(th);
+  return{r:r.map((v,i)=>v*c-u[i]*s),u:r.map((v,i)=>v*s+u[i]*c),k};
+}
+function draw(){
+  const B=basis(),pitch=Math.asin(Math.max(-1,Math.min(1,-B.k[2])))*180/Math.PI,roll=Math.atan2(B.r[2],B.u[2]),yaw=((Math.atan2(-B.k[0],-B.k[1])*180/Math.PI)+360)%360;
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+  const ppd=H/60,L=Math.hypot(W,H)*2;
+  cx.save();cx.translate(W/2,H/2);cx.rotate(roll);cx.translate(0,pitch*ppd);
+  let g=cx.createLinearGradient(0,-H,0,0);g.addColorStop(0,'#0b1d3a');g.addColorStop(1,'#3f6fa8');cx.fillStyle=g;cx.fillRect(-L,-L,2*L,L);
+  g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#4a3b2c');g.addColorStop(1,'#0e0b09');cx.fillStyle=g;cx.fillRect(-L,0,2*L,L);
+  cx.strokeStyle='rgba(255,255,255,.75)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-L,0);cx.lineTo(L,0);cx.stroke();
+  cx.font='10px ui-monospace,monospace';cx.fillStyle='rgba(255,255,255,.7)';cx.textAlign='center';
+  for(let p=-80;p<=80;p+=10){if(!p)continue;const y=-p*ppd,w=p%20?26:44;cx.beginPath();cx.moveTo(-w,y);cx.lineTo(w,y);cx.stroke();if(!(p%20)){cx.fillText(Math.abs(p),-w-14,y+3);cx.fillText(Math.abs(p),w+14,y+3)}}
+  cx.restore();
+  cx.fillStyle='rgba(0,0,0,.28)';cx.fillRect(0,0,W,H);
+  if(ST.grid){cx.strokeStyle='rgba(255,255,255,.22)';cx.lineWidth=1;cx.beginPath();for(let i=1;i<3;i++){cx.moveTo(W*i/3,0);cx.lineTo(W*i/3,H);cx.moveTo(0,H*i/3);cx.lineTo(W,H*i/3)}cx.stroke()}
+  const lock=!!info.track,col=lock?'#fbbf24':'rgba(255,255,255,.85)',s=lock?44:30,m=W/2,n=H/2-20;
+  cx.strokeStyle=col;cx.lineWidth=lock?3:2;cx.beginPath();
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy])=>{cx.moveTo(m+sx*s,n+sy*(s-12));cx.lineTo(m+sx*s,n+sy*s);cx.lineTo(m+sx*(s-12),n+sy*s)});cx.stroke();
+  cx.beginPath();cx.arc(m,n,2.5,0,7);cx.fillStyle=col;cx.fill();
+  $('#hud').innerHTML='YAW '+yaw.toFixed(0).padStart(3,'0')+'&deg;<br>PIT '+pitch.toFixed(0)+'&deg;<br>ROL '+(roll*180/Math.PI).toFixed(0)+'&deg;';
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ---------- status text ---------- */
+setInterval(()=>{
+  studioOn=performance.now()-lastSt<3000;const fps=info.fps?Math.round(info.fps)+'fps':'--fps',p=rtt?Math.round(rtt)+'ms':'--';
+  $('#stat').innerHTML=(linked?(studioOn?'<b>&#9679; STUDIO</b>':'<i>&#9679; NO STUDIO</i>'):'<i>&#9679; OFFLINE</i>')+'<br>'+fps+' &middot; '+p+(info.takes?' &middot; '+info.takes+' takes':'')+(info.keys?' &middot; '+info.keys+' keys':'');
+  const rb=$('#recb');if(info.rec){rb.style.display='block';const t=Math.floor(info.recT||0);rb.textContent='\u25CF REC '+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}else rb.style.display='none';
+  const lb=$('#lockb');if(info.track){lb.style.display='block';lb.textContent='LOCK \u2022 '+String(info.track).toUpperCase().slice(0,18)}else lb.style.display='none';
+  $('#shutter').classList.toggle('rec',!!info.rec);
+  $('#bRe').classList.toggle('on',false);
+},250);
+
+/* ---------- zoom ---------- */
+const ZS=[.5,1,2,3,5];
+function buildZoom(){$('#zoom').innerHTML='';ZS.forEach(z=>{const b=document.createElement('button');b.className='z glass';b.textContent=z<1?'.5':z+'';b.dataset.z=z;b.onclick=()=>setZoom(z);$('#zoom').appendChild(b)});markZoom()}
+function markZoom(){document.querySelectorAll('#zoom .z').forEach(b=>{const z=+b.dataset.z,on=Math.abs(Math.log(ST.zoom/z))<.12;b.classList.toggle('act',on);b.textContent=on?(ST.zoom<1||Math.abs(ST.zoom-z)>.02?ST.zoom.toFixed(1):(z<1?'.5':z))+'x':(z<1?'.5':z+'')})}
+function setZoom(z){ST.zoom=Math.max(.5,Math.min(12,z));save();sendState({zoom:ST.zoom});markZoom();buzz()}
+const pts=new Map();let pd0=0,z0=1;const pdist=()=>{const a=[...pts.values()];return Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1};
+cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pd0=pdist();z0=ST.zoom}});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2)setZoom(z0*pdist()/pd0)});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>pts.delete(e.pointerId)));
+buildZoom();
+
+/* ---------- joystick + toggles ---------- */
+const sk=$('#stick'),kn=$('#knob'),R=52;let sid=null;
+function mvStick(e){const b=sk.getBoundingClientRect();let dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);const m=Math.hypot(dx,dy);if(m>R){dx*=R/m;dy*=R/m}kn.style.transform='translate('+dx+'px,'+dy+'px)';stick.x=dx/R;stick.y=-dy/R}
+sk.addEventListener('pointerdown',e=>{sid=e.pointerId;sk.setPointerCapture(sid);mvStick(e)});
+sk.addEventListener('pointermove',e=>{if(e.pointerId===sid)mvStick(e)});
+const sup=e=>{if(e.pointerId===sid){sid=null;stick.x=stick.y=0;kn.style.transform=''}};
+sk.addEventListener('pointerup',sup);sk.addEventListener('pointercancel',sup);
+let tick=0,lastM='';
+setInterval(()=>{const s='{"t":"m","x":'+r2(stick.x)+',"y":'+r2(stick.y)+',"sp":'+(sprint?1:0)+',"cr":'+(crouch?1:0)+'}';if(s!==lastM||++tick%6===0){lastM=s;send(s)}},33);
+$('#bSprint').onclick=function(){sprint=!sprint;if(sprint)crouch=false;this.classList.toggle('on',sprint);$('#bCrouch').classList.toggle('on',crouch);buzz()};
+$('#bCrouch').onclick=function(){crouch=!crouch;if(crouch)sprint=false;this.classList.toggle('on',crouch);$('#bSprint').classList.toggle('on',sprint);buzz()};
+$('#bJump').onclick=()=>{ev('jump');buzz()};
+$('#bRe').onclick=()=>{ev('recenter');buzz()};
+
+/* ---------- modes + shutter ---------- */
+const CTX={photo:[],video:[['\u25B6 Last take','play'],['Stop','stop']],track:[['Pick','pick'],['Nearest','nearest'],['Release','release']],path:[['\u25B6 Play path','playpath'],['Stop','stop'],['Clear','clearpath']]};
+function setMode(m){mode=m;document.querySelectorAll('#modes span').forEach(s=>s.classList.toggle('act',s.dataset.m===m));$('#shutter').className=m;
+  const c=$('#ctx');c.innerHTML='';CTX[m].forEach(([t,n])=>{const b=document.createElement('button');b.className='glass';b.textContent=t;b.onclick=()=>{buzz();ev(n,n==='play'?{i:info.takes||1}:{})};c.appendChild(b)})}
+document.querySelectorAll('#modes span').forEach(s=>s.onclick=()=>setMode(s.dataset.m));setMode('photo');
+$('#shutter').onclick=()=>{buzz();if(mode==='photo')ev('shutter');else if(mode==='video')ev('rec');else if(mode==='track')ev(info.track?'release':'pick');else ev('addkey')};
+
+/* ---------- settings sheet ---------- */
+const SL=[['smooth','Smoothing',0,1,.01],['sway','Handheld sway',0,2,.05],['bob','Walk bob',0,2,.05],['fov','Base FOV',50,100,1],['trackStrength','Aim strength',0,1,.01],['trackSmooth','Aim smoothing',0,1,.01],['lead','Lead (s)',0,1,.01],['seg','Path seg (s)',.5,8,.1]];
+const TG=[['level','Level horizon (no roll)'],['grid','Grid overlay'],['haptics','Haptics']];
+const sb=$('#sheetBody');sb.innerHTML='<h3>LOOK &amp; FEEL</h3>';
+SL.slice(0,4).forEach(mk);sb.insertAdjacentHTML('beforeend','<h3>TRACKING / AIMBOT</h3>');SL.slice(4).forEach(mk);
+sb.insertAdjacentHTML('beforeend','<h3>OPTIONS</h3>');
+TG.forEach(([k,l])=>{const d=document.createElement('div');d.className='tg';d.innerHTML='<span>'+l+'</span><button class="sw'+(ST[k]?' on':'')+'"></button>';d.querySelector('button').onclick=function(){ST[k]=!ST[k];this.classList.toggle('on',ST[k]);save();sendState({[k]:ST[k]})};sb.appendChild(d)});
+sb.insertAdjacentHTML('beforeend','<h3>ACTIONS</h3><div class="btnrow"><button id="aRe">Recenter</button><button id="aRel">Release target</button><button id="aAdd">Add path key</button></div>');
+$('#aRe').onclick=()=>ev('recenter');$('#aRel').onclick=()=>ev('release');$('#aAdd').onclick=()=>ev('addkey');
+function mk([k,l,mn,mx,st]){const d=document.createElement('div');d.className='sl';d.innerHTML='<span>'+l+'</span><input type="range" min="'+mn+'" max="'+mx+'" step="'+st+'" value="'+ST[k]+'"><output>'+ST[k]+'</output>';const i=d.querySelector('input'),o=d.querySelector('output');i.oninput=()=>{ST[k]=+i.value;o.textContent=ST[k];save();sendState({[k]:ST[k]})};sb.appendChild(d)}
+$('#bGear').onclick=()=>$('#sheet').classList.toggle('open');
+$('#sheet .grab').onclick=()=>$('#sheet').classList.remove('open');
+document.addEventListener('contextmenu',e=>e.preventDefault());
+</script></body></html>
